@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Traffic Dash — Free Driving Game | DMV Practice 2026</title>
+<meta name="description" content="Traffic Dash: a free one-thumb driving game. Swipe to dodge traffic, grab coins, and beat your high score. Take a study break from your DMV practice test.">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#0b1420">
+<link rel="canonical" href="https://jesseanaya217-ux.github.io/dmv-practice-2026/game.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DMV Practice 2026">
+<meta property="og:title" content="Traffic Dash — Free Driving Game">
+<meta property="og:description" content="Swipe to dodge traffic, grab coins, beat your best. A quick study-break game from DMV Practice 2026.">
+<meta property="og:url" content="https://jesseanaya217-ux.github.io/dmv-practice-2026/game.html">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏎️</text></svg>">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body {
+    height:100%;
+    overflow:hidden;
+    background:#0b1420;
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-user-select:none; user-select:none;
+    -webkit-tap-highlight-color:transparent;
+    touch-action:none;
+    overscroll-behavior:none;
+  }
+  #stage { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; }
+  canvas { display:block; }
+
+  .overlay {
+    position:fixed; inset:0; z-index:10;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; color:#fff; padding:24px;
+    background:rgba(6,12,20,.78);
+    backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+  }
+  .overlay.hidden { display:none; }
+  .exit-tab {
+    display:inline-block; background:#00693F; border:2px solid #fff; border-radius:8px;
+    color:#fff; font-weight:800; font-size:13px; letter-spacing:.12em; text-transform:uppercase;
+    padding:6px 14px; margin-bottom:14px;
+  }
+  h1 { font-size:clamp(34px, 9vw, 56px); font-weight:900; letter-spacing:-.02em; line-height:1.05; }
+  h1 .dash { color:#ffd23f; }
+  .tagline { margin-top:10px; font-size:16px; color:#c7d3e0; max-width:320px; }
+  .howto {
+    margin-top:22px; display:flex; gap:18px; justify-content:center; color:#c7d3e0; font-size:14px;
+  }
+  .howto span { display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .howto .ico { font-size:26px; }
+  .bigbtn {
+    margin-top:28px; border:0; cursor:pointer;
+    background:#ffd23f; color:#1a1a06; font-weight:900; font-size:19px;
+    padding:16px 46px; border-radius:999px;
+    box-shadow:0 6px 0 #b8920a, 0 12px 24px rgba(0,0,0,.45);
+  }
+  .bigbtn:active { transform:translateY(4px); box-shadow:0 2px 0 #b8920a, 0 6px 14px rgba(0,0,0,.45); }
+  .score-final { font-size:clamp(48px, 16vw, 92px); font-weight:900; color:#ffd23f; line-height:1; margin-top:6px; }
+  .score-label { font-size:13px; letter-spacing:.18em; text-transform:uppercase; color:#8fa3b8; margin-top:20px; }
+  .best-line { margin-top:14px; font-size:16px; color:#c7d3e0; }
+  .best-line strong { color:#fff; }
+  .newbest {
+    margin-top:12px; background:#00693F; color:#fff; font-weight:800; font-size:14px;
+    padding:6px 16px; border-radius:999px; border:2px solid #ffd23f;
+  }
+  .backlink { margin-top:26px; font-size:14px; }
+  .backlink a { color:#8fd4b4; text-decoration:none; border-bottom:1px solid rgba(143,212,180,.4); padding-bottom:1px; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game"></canvas></div>
+
+<div class="overlay" id="startOverlay">
+  <span class="exit-tab">Study Break</span>
+  <h1>TRAFFIC<span class="dash"> DASH</span></h1>
+  <p class="tagline">Dodge the traffic. Grab the coins. Don't try this on the real freeway.</p>
+  <div class="howto">
+    <span><span class="ico">👈👉</span>Swipe or tap<br>a side to steer</span>
+    <span><span class="ico">🪙</span>Coins =<br>bonus points</span>
+    <span><span class="ico">🚗</span>Crash =<br>game over</span>
+  </div>
+  <button class="bigbtn" id="startBtn">START ENGINE</button>
+  <p class="backlink"><a href="index.html">&larr; Back to DMV practice tests</a></p>
+</div>
+
+<div class="overlay hidden" id="overOverlay">
+  <span class="exit-tab">Crashed!</span>
+  <div class="score-label">Your Score</div>
+  <div class="score-final" id="finalScore">0</div>
+  <div class="best-line">Best: <strong id="bestScore">0</strong></div>
+  <div class="newbest hidden" id="newBest">🏆 New personal best!</div>
+  <button class="bigbtn" id="retryBtn">DRIVE AGAIN</button>
+  <p class="backlink"><a href="index.html">&larr; Back to DMV practice tests</a></p>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- canvas setup ---------- */
+var canvas = document.getElementById('game');
+var ctx = canvas.getContext('2d');
+var W = 0, H = 0, dpr = 1;
+
+function resize(){
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // Portrait play area: cap width so lanes stay thumb-sized on tablets/desktop.
+  W = Math.min(window.innerWidth, 520);
+  H = window.innerHeight;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  layout();
+}
+
+/* ---------- layout (recomputed on resize) ---------- */
+var LANES = 3;
+var roadX = 0, roadW = 0, laneW = 0, carW = 0, carH = 0, playerY = 0;
+function laneX(l){ return roadX + laneW * l + laneW / 2; }
+function layout(){
+  roadW = W * 0.86;
+  roadX = (W - roadW) / 2;
+  laneW = roadW / LANES;
+  carW = laneW * 0.62;
+  carH = carW * 1.75;
+  playerY = H - carH - Math.max(H * 0.06, 34);
+}
+
+/* ---------- state ---------- */
+var STATE_MENU = 0, STATE_PLAY = 1, STATE_DEAD = 2;
+var state = STATE_MENU;
+var player, cars, coins, stripes, parts;
+var speed, distance, coinCount, score, spawnTimer, safeLane, shake, lastTime;
+var best = 0;
+try { best = parseInt(localStorage.getItem('trafficDashBest'), 10) || 0; } catch(e){}
+
+var CAR_COLORS = ['#e5533d','#3d7be5','#e5a53d','#9b59d0','#4db6ac','#f06292'];
+
+function reset(){
+  player = { lane:1, x:laneX(1), tilt:0 };
+  cars = []; coins = []; parts = [];
+  stripes = [];
+  var gap = H / 5;
+  for (var i = 0; i < 7; i++) stripes.push(i * gap);
+  speed = 340;               // px/sec world scroll
+  distance = 0; coinCount = 0; score = 0;
+  spawnTimer = 0.4;
+  safeLane = 1;
+  shake = 0;
+  lastTime = 0;
+}
+
+/* ---------- audio (tiny WebAudio blips) ---------- */
+var AC = null;
+function audio(){
+  if (!AC){
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){}
+  }
+  if (AC && AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function beep(freq, dur, type, vol){
+  var ac = AC;
+  if (!ac || ac.state !== 'running') return;
+  var o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'square';
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(vol || 0.08, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(); o.stop(ac.currentTime + dur);
+}
+function sfxCoin(){ beep(1200, 0.09, 'square', 0.06); beep(1800, 0.12, 'square', 0.05); }
+function sfxCrash(){
+  beep(160, 0.3, 'sawtooth', 0.14); beep(90, 0.45, 'sawtooth', 0.12);
+  if (navigator.vibrate) navigator.vibrate(180);
+}
+function sfxLane(){ beep(500, 0.045, 'triangle', 0.04); }
+
+/* ---------- spawning ----------
+   safeLane does a random walk of at most one lane per row,
+   and is always left open — so a survivable path always exists. */
+function spawnRow(){
+  var moves = [safeLane];
+  if (safeLane > 0) moves.push(safeLane - 1);
+  if (safeLane < LANES - 1) moves.push(safeLane + 1);
+  safeLane = moves[(Math.random() * moves.length) | 0];
+
+  var y = -carH - 20;
+  for (var l = 0; l < LANES; l++){
+    if (l === safeLane) continue;
+    if (Math.random() < 0.68){
+      cars.push({
+        lane:l, x:laneX(l), y:y,
+        color:CAR_COLORS[(Math.random() * CAR_COLORS.length) | 0],
+        drift:(Math.random() * 40 - 20)   // traffic rolls a bit slower than the road
+      });
+    }
+  }
+  if (Math.random() < 0.45){
+    coins.push({ lane:safeLane, x:laneX(safeLane), y:y - laneW * 0.5, spin:Math.random() * 6 });
+  }
+}
+
+/* ---------- input ---------- */
+function steer(dir){
+  if (state !== STATE_PLAY) return;
+  var t = Math.max(0, Math.min(LANES - 1, player.lane + dir));
+  if (t !== player.lane){ player.lane = t; sfxLane(); }
+}
+var touchX = null, touchY = null, swiped = false;
+document.addEventListener('touchstart', function(e){
+  audio();
+  if (state !== STATE_PLAY) return;
+  touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; swiped = false;
+}, { passive:true });
+document.addEventListener('touchmove', function(e){
+  if (state !== STATE_PLAY || touchX === null || swiped) return;
+  var dx = e.touches[0].clientX - touchX;
+  var dy = e.touches[0].clientY - touchY;
+  if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy)){
+    steer(dx > 0 ? 1 : -1);
+    swiped = true;
+  }
+}, { passive:true });
+document.addEventListener('touchend', function(e){
+  if (state !== STATE_PLAY) return;
+  if (!swiped && touchX !== null){
+    steer(touchX > window.innerWidth / 2 ? 1 : -1);   // tap = tap-side steer
+  }
+  touchX = null;
+}, { passive:true });
+document.addEventListener('mousedown', function(e){
+  audio();
+  if (state !== STATE_PLAY) return;
+  if (e.target.closest && e.target.closest('.overlay')) return;
+  steer(e.clientX > window.innerWidth / 2 ? 1 : -1);
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'ArrowLeft' || e.key === 'a') steer(-1);
+  else if (e.key === 'ArrowRight' || e.key === 'd') steer(1);
+  else if ((e.key === ' ' || e.key === 'Enter') && state !== STATE_PLAY){
+    e.preventDefault();
+    start();
+  }
+});
+
+/* ---------- game flow ---------- */
+var startOverlay = document.getElementById('startOverlay');
+var overOverlay = document.getElementById('overOverlay');
+
+function start(){
+  audio();
+  reset();
+  state = STATE_PLAY;
+  startOverlay.classList.add('hidden');
+  overOverlay.classList.add('hidden');
+}
+function die(){
+  state = STATE_DEAD;
+  shake = 22;
+  sfxCrash();
+  for (var i = 0; i < 26; i++){
+    parts.push({
+      x:player.x, y:playerY + carH / 2,
+      vx:(Math.random() - .5) * 520, vy:(Math.random() - .8) * 520,
+      life:0.9 + Math.random() * 0.5,
+      c:Math.random() < .5 ? '#ffd23f' : '#e5533d',
+      r:3 + Math.random() * 5
+    });
+  }
+  var isBest = score > best;
+  if (isBest){
+    best = score;
+    try { localStorage.setItem('trafficDashBest', String(best)); } catch(e){}
+  }
+  setTimeout(function(){
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('bestScore').textContent = best;
+    document.getElementById('newBest').classList.toggle('hidden', !isBest);
+    overOverlay.classList.remove('hidden');
+  }, 900);
+}
+document.getElementById('startBtn').addEventListener('click', start);
+document.getElementById('retryBtn').addEventListener('click', start);
+
+/* ---------- update ---------- */
+function update(dt){
+  if (state === STATE_PLAY){
+    speed += dt * 9;                                   // gentle endless ramp-up
+    distance += speed * dt;
+    score = Math.floor(distance / 40) + coinCount * 25;
+
+    // smooth lane change
+    var tx = laneX(player.lane);
+    var diff = tx - player.x;
+    player.x += diff * Math.min(1, dt * 14);
+    player.tilt = Math.max(-0.28, Math.min(0.28, diff / laneW * 0.9));
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0){
+      spawnRow();
+      // row spacing in world-pixels stays dodgeable as speed rises
+      spawnTimer = (carH * 2.6 + 90) / speed;
+    }
+
+    var i, c;
+    for (i = cars.length - 1; i >= 0; i--){
+      c = cars[i];
+      c.y += (speed - c.drift) * dt;
+      if (c.y > H + carH){ cars.splice(i, 1); continue; }
+      // forgiving AABB collision
+      if (Math.abs(c.x - player.x) < carW * 0.82 &&
+          c.y + carH * 0.88 > playerY + carH * 0.1 &&
+          c.y + carH * 0.12 < playerY + carH * 0.9){
+        die();
+        break;
+      }
+    }
+    for (i = coins.length - 1; i >= 0; i--){
+      c = coins[i];
+      c.y += speed * dt;
+      c.spin += dt * 7;
+      if (c.y > H + 40){ coins.splice(i, 1); continue; }
+      if (Math.abs(c.x - player.x) < carW * 0.8 && Math.abs(c.y - (playerY + carH / 2)) < carH * 0.6){
+        coins.splice(i, 1);
+        coinCount++;
+        sfxCoin();
+        for (var p = 0; p < 6; p++){
+          parts.push({ x:c.x, y:c.y, vx:(Math.random()-.5)*260, vy:(Math.random()-.9)*260,
+                       life:0.5, c:'#ffd23f', r:2 + Math.random()*3 });
+        }
+      }
+    }
+  }
+
+  var scroll = (state === STATE_DEAD ? speed * 0.15 : speed);
+  var gap = H / 5;
+  for (var s = 0; s < stripes.length; s++){
+    stripes[s] += scroll * dt;
+    if (stripes[s] > H + 60) stripes[s] -= stripes.length * gap;
+  }
+  for (var j = parts.length - 1; j >= 0; j--){
+    var pt = parts[j];
+    pt.life -= dt;
+    if (pt.life <= 0){ parts.splice(j, 1); continue; }
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 700 * dt;
+  }
+  if (shake > 0) shake = Math.max(0, shake - dt * 40);
+}
+
+/* ---------- drawing ---------- */
+function rr(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawCar(x, y, color, tilt, isPlayer){
+  ctx.save();
+  ctx.translate(x, y + carH / 2);
+  if (tilt) ctx.rotate(tilt);
+  var w = carW, h = carH;
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  rr(-w/2 + 4, -h/2 + 7, w, h, w * 0.24); ctx.fill();
+  ctx.fillStyle = color;
+  rr(-w/2, -h/2, w, h, w * 0.24); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.22)';
+  rr(-w/2 + w*0.1, -h/2 + h*0.05, w*0.35, h*0.9, w*0.15); ctx.fill();
+  ctx.fillStyle = '#0e1a26';
+  rr(-w*0.34, -h*0.30, w*0.68, h*0.2, 5); ctx.fill();   // windshield
+  rr(-w*0.34, h*0.13, w*0.68, h*0.16, 5); ctx.fill();   // rear window
+  ctx.fillStyle = isPlayer ? '#fff7cc' : '#ffe08a';
+  var ly = isPlayer ? -h/2 + 3 : h/2 - 9;               // headlights vs taillights
+  if (!isPlayer) ctx.fillStyle = '#ff6b57';
+  rr(-w*0.36, ly, w*0.2, 6, 3); ctx.fill();
+  rr(w*0.16, ly, w*0.2, 6, 3); ctx.fill();
+  ctx.restore();
+}
+function draw(){
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random()-.5) * shake, (Math.random()-.5) * shake);
+
+  // grass
+  ctx.fillStyle = '#123726';
+  ctx.fillRect(-20, -20, W + 40, H + 40);
+  // road
+  ctx.fillStyle = '#2b3440';
+  ctx.fillRect(roadX, -20, roadW, H + 40);
+  // shoulders
+  ctx.fillStyle = '#f4f4f0';
+  ctx.fillRect(roadX, -20, 5, H + 40);
+  ctx.fillRect(roadX + roadW - 5, -20, 5, H + 40);
+  // lane stripes
+  ctx.fillStyle = '#e8d44d';
+  var gap = H / 5, dashH = gap * 0.44;
+  for (var l = 1; l < LANES; l++){
+    var x = roadX + laneW * l - 3;
+    for (var s = 0; s < stripes.length; s++){
+      ctx.fillRect(x, stripes[s] - dashH, 6, dashH);
+    }
+  }
+
+  var i;
+  for (i = 0; i < coins.length; i++){
+    var c = coins[i];
+    var squish = Math.abs(Math.cos(c.spin));
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.scale(Math.max(0.15, squish), 1);
+    ctx.fillStyle = '#b8920a';
+    ctx.beginPath(); ctx.arc(0, 2, laneW * 0.17, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd23f';
+    ctx.beginPath(); ctx.arc(0, 0, laneW * 0.17, 0, 7); ctx.fill();
+    ctx.fillStyle = '#b8920a';
+    ctx.font = 'bold ' + Math.round(laneW * 0.2) + 'px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('$', 0, 1);
+    ctx.restore();
+  }
+  for (i = 0; i < cars.length; i++) drawCar(cars[i].x, cars[i].y, cars[i].color, 0, false);
+  if (state !== STATE_DEAD || shake > 12){
+    drawCar(player.x, playerY, '#00875A', player.tilt, true);
+  }
+  for (i = 0; i < parts.length; i++){
+    var pt = parts[i];
+    ctx.globalAlpha = Math.max(0, Math.min(1, pt.life * 2));
+    ctx.fillStyle = pt.c;
+    ctx.fillRect(pt.x - pt.r/2, pt.y - pt.r/2, pt.r, pt.r);
+  }
+  ctx.globalAlpha = 1;
+
+  // HUD
+  if (state !== STATE_MENU){
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.font = '800 ' + Math.round(Math.min(W * 0.09, 40)) + 'px -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(6,12,20,.65)'; ctx.lineJoin = 'round';
+    var st = String(score);
+    ctx.strokeText(st, W / 2, 14);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(st, W / 2, 14);
+    if (coinCount > 0){
+      ctx.font = '700 15px -apple-system, "Segoe UI", Roboto, sans-serif';
+      var ct = '🪙 ' + coinCount;
+      ctx.strokeText(ct, W / 2, 14 + Math.min(W * 0.09, 40) + 8);
+      ctx.fillStyle = '#ffd23f';
+      ctx.fillText(ct, W / 2, 14 + Math.min(W * 0.09, 40) + 8);
+    }
+  }
+  ctx.restore();
+}
+
+/* ---------- main loop ---------- */
+function frame(t){
+  if (!lastTime) lastTime = t;
+  var dt = Math.min((t - lastTime) / 1000, 0.05);
+  lastTime = t;
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden) lastTime = 0;   // don't lurch after backgrounding
+});
+
+window.addEventListener('resize', function(){
+  resize();
+  if (player){
+    player.x = laneX(player.lane);
+    for (var i = 0; i < cars.length; i++) cars[i].x = laneX(cars[i].lane);
+    for (var j = 0; j < coins.length; j++) coins[j].x = laneX(coins[j].lane);
+  }
+});
+
+resize();
+reset();
+state = STATE_MENU;
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

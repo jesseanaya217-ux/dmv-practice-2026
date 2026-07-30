@@ -291,12 +291,21 @@
   .custom-field input{width:90px}
   .btn-custom{background:var(--ink); color:var(--bg); border:none; border-radius:9px; font-family:var(--display); font-weight:700; font-size:15px; letter-spacing:.1em; text-transform:uppercase; padding:11px 26px}
   .btn-custom:hover{opacity:.85}
+
+  .break-card{margin-top:22px; display:flex; align-items:center; gap:14px; background:#0b1420; border:1px solid #22384f; border-left:5px solid #ffd23f; border-radius:12px; padding:16px 18px}
+  .break-info{flex:1; min-width:0}
+  .break-name{display:block; font-family:var(--display); font-weight:700; font-size:16px; letter-spacing:.14em; text-transform:uppercase; color:#fff}
+  .break-desc{margin:5px 0 0; font-size:13.5px; color:#9fb2c5}
+  .break-go{flex-shrink:0; background:#ffd23f; color:#1a1a06; border-radius:9px; font-family:var(--display); font-weight:700; font-size:15px; letter-spacing:.1em; text-transform:uppercase; padding:11px 26px; text-decoration:none; text-align:center}
+  .break-go:hover{background:#ffdd66}
   @media (max-width:480px){
     .mode-card{padding:15px 15px}
     .mode-go{flex:1 1 100%; padding:13px 0}
     .custom-field{flex:1 1 100%}
     .custom-field input{width:100%}
     .btn-custom{flex:1 1 100%}
+    .break-card{flex-wrap:wrap}
+    .break-go{flex:1 1 100%; padding:13px 0}
   }
 
   .history{margin-top:30px}
@@ -1418,6 +1427,11 @@ function showStart(){
         '<label class="custom-field">Topic <select id="customTopic"><option value="all">All topics</option><option value="signs">Signs only</option><option value="rules">Concepts &amp; rules</option></select></label>' +
         '<button class="btn-custom" id="customBtn">Start</button>' +
       '</div>' +
+    '</section>' +
+    '<section class="break-card">' +
+      '<div class="break-info"><span class="break-name">🏎️ Traffic Dash</span>' +
+        '<p class="break-desc">Need a study break? Swipe to dodge traffic, grab coins, and beat your high score.</p></div>' +
+      '<a class="break-go" href="game.html">Play</a>' +
     '</section>' +
     renderHistory() +
     '<p class="smallprint">Unofficial practice based on the 2026 California Driver’s Handbook. The real Class C knowledge test for adults has 36 questions (30 correct to pass); applicants under 18 get 46 questions (38 to pass). Not affiliated with the California DMV.</p>' +
